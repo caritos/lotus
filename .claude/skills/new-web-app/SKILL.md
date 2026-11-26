@@ -1,13 +1,15 @@
 ---
 name: new-web-app
-description: Use when starting a new Go + React + SQLite web app or backend (JSON API, public pages, /healthz, backups) for the DreamHost VPS, or when an app needs its server deployed there; it turns the starter repo this skill lives in into the app and applies Eladio's hosting specifics.
+description: Use when working on an existing lotus-based Go app (deploying it to the DreamHost VPS) or when Eladio explicitly asks for a Go app. Not for new web work, which is Rust since 2026-11-26.
 ---
 
-# New Web App (wrapper around the starter)
+# New Web App (wrapper around the Go starter)
+
+**New web work is Rust (decided 2026-11-26).** Do not scaffold a new app with this skill unless Eladio explicitly asks for Go.
 
 ## Overview
 
-The repo this skill lives in (the lotus starter) is the single source for the Go + SQLite + React app (API, public pages, session auth, backups, deploy and smoke scripts). This skill does not duplicate it: it copies the starter's committed `HEAD` (without `.claude/skills/`) into a repo, renames it, and adds only what is specific to Eladio's VPS. Read the new app's `CLAUDE.md` and `web/docs/` for how the app itself works. Hosting specifics live here, never in the app.
+The repo this skill lives in (the lotus starter) is the single source for the Go and SQLite app with a React front end (API, public pages, session auth, backups, deploy and smoke scripts). This skill does not duplicate it: it copies the starter's committed `HEAD` (without `.claude/skills/`) into a repo, renames it, and adds only what is specific to Eladio's VPS. Read the new app's `CLAUDE.md` and `web/docs/` for how the app itself works. Hosting specifics live here, never in the app.
 
 ## Scaffold
 
