@@ -140,8 +140,15 @@ done
 [ "$ign" -eq 1 ] && ok "node_modules/ and the e2e outputs are ignored" || bad ".gitignore misses node_modules or the e2e output directories"
 nm="$(git ls-files | grep -E '(^|/)node_modules(/|$)')"
 [ -z "$nm" ] && ok "no tracked node_modules directory" || bad "node_modules tracked: $nm"
-tracked_ignored="$(git ls-files -ci --exclude-standard)"
-[ -z "$tracked_ignored" ] && ok "no tracked file is ignored" || bad "tracked but ignored: $tracked_ignored"
+# In host mode only what the starter owns (web/, .claude/) is checked: the host's own tracked files may match a
+# pattern the scaffold appended to the root .gitignore (Stark's mobile/eas.json against eas.json).
+if [ "$HOST" -eq 1 ]; then
+  tracked_ignored="$(git ls-files -ci --exclude-standard -- web .claude)"
+  [ -z "$tracked_ignored" ] && ok "host mode: no tracked file under web/ or .claude/ is ignored" || bad "tracked but ignored: $tracked_ignored"
+else
+  tracked_ignored="$(git ls-files -ci --exclude-standard)"
+  [ -z "$tracked_ignored" ] && ok "no tracked file is ignored" || bad "tracked but ignored: $tracked_ignored"
+fi
 
 # web/api is Go only: frontend files live in web/src or web/public. The generated, ignored embed tree
 # (web/api/embed/{pages,static,spa}) is not tracked, so it passes.
@@ -391,6 +398,16 @@ if [ -z "${LAYOUT_TEST_INNER:-}" ]; then
       && echo 'run scripts/deploy.sh then see dist/app' > "$WORK/c/docs/IPHONE_DEPLOYMENT.md" \
       && echo 'see deploy/app.service' > "$WORK/c/mobile/README.md" && git -C "$WORK/c" add -A; then
     if out="$(inner_out)"; then ok "host mode leaves the host's docs/ and mobile/ alone"; else bad "host mode polices the host's docs/ or mobile/: $(printf '%s\n' "$out" | grep FAIL)"; fi
+  fi
+  # A host file the root .gitignore happens to match (Stark's mobile/eas.json against an appended eas.json
+  # pattern) is the host's business; a tracked ignored file under web/ is still the starter's. Found in Stark.
+  if must "host tracked ignored" make_host with-origin && mkdir -p "$WORK/c/mobile" && echo '{}' > "$WORK/c/mobile/eas.json" \
+      && echo 'eas.json' >> "$WORK/c/.gitignore" && git -C "$WORK/c" add -f mobile/eas.json && git -C "$WORK/c" add -A; then
+    if out="$(inner_out)"; then ok "host mode leaves a tracked ignored file outside web/ alone"; else bad "host mode flags the host's tracked ignored file: $(printf '%s\n' "$out" | grep FAIL)"; fi
+  fi
+  if must "host tracked ignored in web" make_host with-origin && echo x > "$WORK/c/web/stray.log" \
+      && echo '*.log' >> "$WORK/c/.gitignore" && git -C "$WORK/c" add -f web/stray.log && git -C "$WORK/c" add -A; then
+    if out="$(inner_out)"; then bad "host mode missed a tracked ignored file under web/"; elif printf '%s\n' "$out" | grep -q 'FAIL - tracked but ignored: web/stray.log'; then ok "host mode still flags a tracked ignored file under web/"; else bad "tracked ignored web/ file failed for another reason: $(printf '%s\n' "$out" | grep FAIL)"; fi
   fi
   if must "host without marker" make_host; then
     if out="$(inner_out)"; then bad "host layout WITHOUT $MARKER passed (the starter itself must stay guarded)"
