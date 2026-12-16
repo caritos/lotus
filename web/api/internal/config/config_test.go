@@ -163,6 +163,13 @@ func TestLoadRejectsInvalidPublicOrigin(t *testing.T) {
 		{"https://user:pw@example.com", "user"},
 		{"https://example.com:99999", "PUBLIC_ORIGIN"},
 		{"//example.com", "scheme"},
+		// Browsers send these in another form, so the same-origin check would never match (#2).
+		{"https://example.com:0443", "leading zeros"},
+		{"http://localhost:08080", "leading zeros"},
+		{"https://[0:0:0:0:0:0:0:1]", "[::1]"},
+		{"https://[2001:db8:0:0:0:0:0:1]:8443", "[2001:db8::1]"},
+		{"https://[::FFFF:192.0.2.1]", "IPv4-mapped"},
+		{"https://[fe80::1%25eth0]", "zone"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {

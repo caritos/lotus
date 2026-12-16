@@ -119,12 +119,40 @@ func NormalizeOrigin(raw string) (string, error) {
 		if err != nil || n < 1 || n > 65535 {
 			return "", fmt.Errorf("invalid port %q", port)
 		}
+		// Browsers send the port without leading zeros; a value they never
+		// send would fail every same-origin check.
+		if port[0] == '0' {
+			return "", fmt.Errorf("port %q has leading zeros; write %d", port, n)
+		}
+	}
+	if strings.HasPrefix(u.Host, "[") {
+		if err := canonicalIPv6(strings.ToLower(u.Hostname())); err != nil {
+			return "", err
+		}
 	}
 	host = strings.TrimSuffix(host, ":")
 	if (scheme == "http" && port == "80") || (scheme == "https" && port == "443") {
 		host = strings.TrimSuffix(host, ":"+port)
 	}
 	return scheme + "://" + host, nil
+}
+
+// canonicalIPv6 accepts an IPv6 host only in the form browsers send in Origin
+// (RFC 5952: lowercase, zeros compressed), so the same-origin check can match.
+// A zone or an IPv4-mapped address (which browsers write in hex) is refused.
+func canonicalIPv6(h string) error {
+	a, err := netip.ParseAddr(h)
+	switch {
+	case err != nil || !a.Is6():
+		return fmt.Errorf("invalid IPv6 host %q", h)
+	case a.Zone() != "":
+		return fmt.Errorf("IPv6 host %q has a zone, which browsers do not send", h)
+	case a.Is4In6():
+		return fmt.Errorf("IPv4-mapped IPv6 host %q is not allowed; use the IPv4 address", h)
+	case a.String() != h:
+		return fmt.Errorf("IPv6 host %q is not in the form browsers send; write [%s]", h, a.String())
+	}
+	return nil
 }
 
 // DBPath is the SQLite database file.
