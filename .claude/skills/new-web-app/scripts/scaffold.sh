@@ -74,7 +74,7 @@ case "$TARGET_ARG" in /*) TARGET_ABS="$TARGET_ARG" ;; *) TARGET_ABS="$PWD/$TARGE
 LOTUS="${LOTUS_DIR:-$DEFAULT_STARTER}"
 git -C "$LOTUS" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
   || refuse "the starter was not found at $LOTUS (set LOTUS_DIR); it must be a git repository"
-if [ "$ALLOW_DIRTY" -ne 1 ] && [ -n "$(git -C "$LOTUS" status --porcelain)" ]; then
+if [ "$ALLOW_DIRTY" -ne 1 ] && [ -n "$(git -C "$LOTUS" status --porcelain --untracked-files=no)" ]; then
   refuse "the starter at $LOTUS has uncommitted changes and only its committed HEAD is used; commit them or pass --allow-dirty"
 fi
 ORIGIN="$(git -C "$LOTUS" rev-parse HEAD)"

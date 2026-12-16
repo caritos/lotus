@@ -156,6 +156,23 @@ test_refuses_a_dirty_lotus_unless_allow_dirty() {
   ! grep -q '^dirty$' "$TARGET/README.md"
 }
 
+test_untracked_files_in_lotus_do_not_block() {
+  new_env
+  # only HEAD is used, so a stray untracked file changes nothing and must not block
+  echo "stray" > "$GW/logo.jpg"
+  run_scaffold "$TARGET" shop "Shop" "desc" >/dev/null
+  [ ! -e "$TARGET/logo.jpg" ]
+}
+
+test_refuses_a_staged_new_file_in_lotus_unless_allow_dirty() {
+  new_env
+  echo "staged" > "$GW/staged.txt" && git -C "$GW" add staged.txt
+  local rc=0 out
+  out="$(run_scaffold "$TARGET" shop "Shop" "desc")" || rc=$?
+  assert_eq 1 "$rc"; assert_contains "$out" "uncommitted"
+  [ -z "$(ls -A "$TARGET")" ]
+}
+
 test_refuses_when_a_target_file_exists_and_changes_nothing() {
   new_env
   mkdir -p "$TARGET/web"; echo "mine" > "$TARGET/web/index.html"; echo "x" > "$TARGET/web/package.json"
