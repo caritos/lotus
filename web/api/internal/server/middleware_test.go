@@ -356,6 +356,14 @@ func TestNewAppliesChain(t *testing.T) {
 		t.Errorf("413 not request-logged: %s", buf.String())
 	}
 
+	// Oversized body from a foreign origin: only the order of SameOrigin and
+	// BodyLimit decides the answer. SameOrigin is outside BodyLimit, so 403;
+	// swapped, BodyLimit would answer 413 first.
+	rec = send("POST", "/api/login", map[string]string{"Origin": "https://evil.example"}, maxBodyBytes+1)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("oversized cross-origin POST: status = %d, want 403 (SameOrigin outside BodyLimit)", rec.Code)
+	}
+
 	// A safe request is logged with the forwarded IP, and carries the headers.
 	rec = send("GET", "/healthz", nil, 0)
 	if rec.Code != http.StatusOK || !hasSecurityHeaders(rec) {
