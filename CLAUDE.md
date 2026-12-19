@@ -408,7 +408,7 @@ Backups, restore and deploy
 - Pull script: `KEEP` below server retention causes re-pull churn; `pre-restore-*` and `DEST/failed` are never pruned.
 - Pull script: a FIFO swapped in before open can block; ssh path, `osascript` and a real systemd are untested.
 - The `LOAD_ENV` parser in `deploy.sh` differs from systemd's (quotes and CRLF are rejected for the keys it reads: `APP_ENV`, `DATA_DIR`, `ADDR`).
-- The pre-deploy backup runs the active release's `backup --label`; a fork deploying over a binary built before `--label` existed must take that first backup by hand.
+- The pre-deploy backup runs the active release's `backup --label`; a fork deploying over a binary built before `--label` existed must take that first backup by hand AND install a current binary by hand (`web/docs/deploy.md`, step 6).
 - `After=network.target` does nothing in a user unit; `SSH_E` is built twice in `deploy.sh`.
 - `rrsync` with `REMOTE_DIR=/` is unverified against the real tool; `shellcheck` was not available.
 
