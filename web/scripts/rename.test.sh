@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests for web/scripts/rename.sh. Copies the repo (tracked and new files) into a temp dir,
 # commits it there, renames it and checks the result builds and tests.
-# Run: bash web/scripts/rename.test.sh   (RENAME_TEST_FULL=1 also runs web/scripts/deploy.test.sh in the copy)
+# Run: bash web/scripts/rename.test.sh   (RENAME_TEST_FULL=1 also runs web/scripts/deploy.test.sh in the copy,
+# and the layout guard's self-tests under every name instead of one)
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -242,11 +243,15 @@ back="$(cd "$RT" && git diff --cached --stat "$rootc" 2>&1)"
 
 # The renamed tree must pass its own suites, for names that sort before and after "nginx" (the
 # deploy/ listing) and one that contains "app". RENAME_TEST_FULL=1 also runs all of deploy.test.sh.
+# The layout guard's self-tests (a fresh repo copy per injected fault) were most of this script's
+# run time, so here the guard runs its checks of the renamed tree only (LAYOUT_TEST_INNER=1, the
+# part that depends on the name); the whole guard, self-tests included, runs once on $R below.
+inner=1; [ "${RENAME_TEST_FULL:-}" = 1 ] && inner=""
 for W in acme zebra application; do
   X="$ROOT/ren-$W"; cp -R "$BASE" "$X"
   out="$(cd "$X" && bash web/scripts/rename.sh "example.com/acme/$W" "$W" 2>&1)"; rc=$?
   [ $rc -eq 0 ] && ok "rename to $W" || bad "rename to $W: $out"
-  if (cd "$X" && bash web/scripts/layout.test.sh) >"$ROOT/layout-$W.log" 2>&1; then ok "layout.test.sh passes after renaming to $W"; else bad "layout.test.sh after renaming to $W: $(grep FAIL "$ROOT/layout-$W.log" | head -5)"; fi
+  if (cd "$X" && LAYOUT_TEST_INNER="$inner" bash web/scripts/layout.test.sh) >"$ROOT/layout-$W.log" 2>&1; then ok "layout.test.sh passes after renaming to $W"; else bad "layout.test.sh after renaming to $W: $(grep FAIL "$ROOT/layout-$W.log" | head -5)"; fi
   if [ "${RENAME_TEST_FULL:-}" = 1 ]; then only=""; else only='test_smoke_*'; fi
   if (cd "$X" && ONLY="$only" bash web/scripts/deploy.test.sh) >"$ROOT/deploy-$W.log" 2>&1; then ok "deploy.test.sh ${only:-(all)} passes after renaming to $W"; else bad "deploy.test.sh after renaming to $W: $(grep FAIL "$ROOT/deploy-$W.log" | head -5)"; fi
   if (cd "$X/web/api" && bash ../scripts/sync-public.sh >/dev/null && env -u CI go test -short ./... ) >"$ROOT/go-$W.log" 2>&1; then ok "go test -short passes after renaming to $W"; else bad "go test after renaming to $W: $(tail -8 "$ROOT/go-$W.log")"; fi
