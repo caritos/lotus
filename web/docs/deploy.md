@@ -192,6 +192,30 @@ What a deploy does, in order:
    binary (the pre-deploy snapshot, `<timestamp>-predeploy`) and remembers its directory. Pre-deploy sets have
    their own retention (the 5 newest), never push the daily sets out, and stay on the server (the pull script
    ignores them); see [backups.md](backups.md).
+
+   **One-time step when the running release has no `backup --label`** (built before 2026-10-27; a fresh
+   app is not affected). The deploy stops here with `flag provided but not defined: -label` and
+   `pre-deploy backup failed; nothing was changed`. A backup by hand is not enough on its own, because
+   the next deploy runs the same command on the same old binary. Take one, then install a current
+   binary by hand so that `current` knows `--label`:
+
+   ```sh
+   # on the server: back up with the old binary (DATA_DIR as in ~/app/.env), then check the set it printed
+   cd ~/app
+   DATA_DIR="$HOME/app/data" ./current/app backup
+   DATA_DIR="$HOME/app/data" ./current/app verify-backup <the directory it printed>   # must print ok
+   # on your machine, in the repository root
+   make -C web build
+   (cd web/api && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o ../dist/app ./cmd/app)
+   ssh deploy@host.example.com 'mkdir -p ~/app/releases/label-bridge'
+   scp web/dist/app deploy@host.example.com:app/releases/label-bridge/app
+   # on the server (the restart applies any new migrations)
+   cd ~/app && chmod 755 releases/label-bridge/app && ln -sfn releases/label-bridge current
+   systemctl --user restart app && sleep 2 && curl -s http://127.0.0.1:8080/healthz
+   ```
+
+   Then deploy as usual. Keep the release directory name `label-bridge`: `deploy.sh` refuses to deploy
+   a version whose directory is already the active one.
 7. Uploads to `releases/<version>.uploading`, compares the sha256 on the server with the
    local one (a mismatch aborts with nothing changed), then renames into place.
 8. Repoints `current` (an atomic rename when the server's `mv` supports `-T`, else
