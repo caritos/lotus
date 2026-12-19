@@ -82,8 +82,9 @@ Failure artifacts (traces, screenshots, the HTML report) land in `web/test/e2e/t
   directories, never real servers. `ONLY='test_deploy_*' bash web/scripts/deploy.test.sh` runs a subset of the
   deploy, restore, pull and smoke tests (add new test names to the list at the bottom of the file).
 
-`web/scripts/rename.test.sh` renames a copy of the repo, builds and tests it, and also runs the layout guard's
-self-tests in that copy, so it is slow (about a minute); run it before merging, not on every edit. The
+`web/scripts/rename.test.sh` renames a copy of the repo, builds and tests it, and runs the whole layout guard
+(self-tests included) under one new name, so it is slow (several minutes); run it before merging, not on every
+edit. `RENAME_TEST_FULL=1` runs those self-tests under every name it renames to, and all of `deploy.test.sh`. The
 `deploy.test.sh` runner prints `SKIPPED: n` in its summary for tests that skipped themselves (for example the
 plist lint when `plutil` is missing); a skip is counted, never silent, and does not fail the run.
 
