@@ -47,8 +47,11 @@ Automatic, by `ship.sh` via `asc-verify.mjs`: creates the Internal TestFlight gr
 | `./ship.sh --check` | Regenerate project, unsigned simulator build, verify credentials; uploads nothing |
 | `./ship.sh` | Archive, upload, write the new build number to `project.yml`, then wait for `VALID` (exit 0 = installable from TestFlight) |
 | `NEXT_MARKETING_VERSION=2.0 ./ship.sh` | Also change the marketing version |
+| `tests/ship.test.sh --app <app>/ios/App` | Rehearse an app's `ship.sh` with fake tools and print versions before and after |
 
 After `ship.sh`, commit `project.yml` and the regenerated pbxproj. It never submits for review.
+
+`app.env` switches for older or unusual apps: `VERSION_BUMP=patch` (also bump the marketing patch), `ARCHIVE_CHECK=<script>` (run on the archive before upload). Without a `project.yml`, `ship.sh` reads and writes the versions in the pbxproj. To update an older app, copy `ship.sh`, `asc-verify.mjs` and `ExportOptions.plist` verbatim and put differences in `app.env`. Tests: `bash .claude/skills/new-ios-app/tests/ship.test.sh`.
 
 ## Common mistakes
 

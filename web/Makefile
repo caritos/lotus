@@ -66,6 +66,7 @@ test-skills:
 	  bash ../.claude/skills/new-web-app/tests/run.sh --fast || exit 1; \
 	  bash ../.claude/skills/new-ios-app/tests/makefile-skip.test.sh || exit 1; \
 	  if command -v xcodegen >/dev/null 2>&1 && command -v swift >/dev/null 2>&1; then \
+	    bash ../.claude/skills/new-ios-app/tests/ship.test.sh || exit 1; \
 	    bash ../.claude/skills/new-ios-app/tests/scaffold.test.sh --fast || exit 1; \
 	  else echo "skipped new-ios-app tests: xcodegen or swift not installed"; fi; \
 	else echo "test-skills: no .claude/skills here, nothing to run"; fi
