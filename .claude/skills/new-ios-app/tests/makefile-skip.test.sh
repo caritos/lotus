@@ -15,6 +15,7 @@ cp "$REPO/web/Makefile" "$T/web/Makefile"
 cp "$REPO/web/scripts/build-id.sh" "$T/web/scripts/build-id.sh"
 printf '#!/bin/bash\necho STUB-WEB-FAST\n' > "$T/.claude/skills/new-web-app/tests/run.sh"
 printf '#!/bin/bash\necho STUB-IOS-FAST "$@"\n' > "$T/.claude/skills/new-ios-app/tests/scaffold.test.sh"
+printf '#!/bin/bash\necho STUB-SHIP-TEST\n' > "$T/.claude/skills/new-ios-app/tests/ship.test.sh"
 printf '#!/bin/bash\nexit 0\n' > "$T/.claude/skills/new-ios-app/tests/makefile-skip.test.sh"  # stands in for this file
 # PATH is only this directory: on a Mac /usr/bin/swift would otherwise still be found.
 for t in make bash sh env git date cat sed grep awk tr head cut dirname basename uname mktemp rm cp mv; do
@@ -29,7 +30,7 @@ bad() { fail=$((fail+1)); echo "FAIL $1"; [ -n "${2:-}" ] && echo "$2" | sed 's/
 run() { OUT="$(cd "$T/web" && PATH="$T/bin" make --no-print-directory test-skills 2>&1)"; RC=$?; }
 
 run
-if [ $RC -eq 0 ] && echo "$OUT" | grep -q STUB-WEB-FAST && echo "$OUT" | grep -q 'STUB-IOS-FAST --fast' && ! echo "$OUT" | grep -q skipped; then
+if [ $RC -eq 0 ] && echo "$OUT" | grep -q STUB-WEB-FAST && echo "$OUT" | grep -q 'STUB-IOS-FAST --fast' && echo "$OUT" | grep -q STUB-SHIP-TEST && ! echo "$OUT" | grep -q skipped; then
   ok "both tools present: the new-ios-app fast tier runs, nothing skipped"
 else
   bad "both tools present" "rc=$RC $OUT"

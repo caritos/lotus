@@ -7,6 +7,15 @@
 #   --check   Validate setup and do an unsigned simulator build. Uploads nothing,
 #             touches no signing, changes no files except the regenerated project.
 #
+# app.env (next to this script):
+#   APP_NAME, PROJECT_DIR   scheme and project name; folder holding the .xcodeproj
+#   BUNDLE_ID               TestFlight is verified after the upload when set
+#   VERSION_BUMP=patch      also bump the marketing version's patch on every ship
+#   ARCHIVE_CHECK=<script>  run as <script> <archive> between archive and upload
+#
+# With a project.yml in PROJECT_DIR the project is regenerated and the versions live there;
+# without one they live in the checked-in project.pbxproj, and all targets must agree.
+#
 # Env:
 #   NEXT_MARKETING_VERSION=2.0   also change the marketing version (default: build number only)
 #   API_KEY_ID / API_ISSUER_ID   override ~/.appstoreconnect/env
@@ -28,7 +37,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
-source "$SCRIPT_DIR/app.env"   # APP_NAME, PROJECT_DIR (xcodegen dir, relative to this script)
+source "$SCRIPT_DIR/app.env"
 
 CHECK=false
 [ "${1:-}" = "--check" ] && CHECK=true
@@ -39,6 +48,8 @@ export PATH="/usr/bin:$PATH"
 PROJECT_PATH="$SCRIPT_DIR/$PROJECT_DIR"
 PROJECT_YML="$PROJECT_PATH/project.yml"
 XCODEPROJ="$APP_NAME.xcodeproj"
+PBXPROJ="$PROJECT_PATH/$XCODEPROJ/project.pbxproj"
+XCODEGEN=false; [ -f "$PROJECT_YML" ] && XCODEGEN=true
 BUILD_DIR="${TMPDIR:-/tmp}/${APP_NAME}-ship-build"
 
 STAGE=setup
@@ -56,7 +67,15 @@ on_exit() {
 }
 trap on_exit EXIT
 
-command -v xcodegen >/dev/null || { echo "error: xcodegen not installed (brew install xcodegen)" >&2; exit 1; }
+if $XCODEGEN; then
+  command -v xcodegen >/dev/null || { echo "error: xcodegen not installed (brew install xcodegen)" >&2; exit 1; }
+else
+  [ -f "$PBXPROJ" ] || { echo "error: neither $PROJECT_YML nor $PBXPROJ exists" >&2; exit 1; }
+fi
+if [ -n "${ARCHIVE_CHECK:-}" ] && [ ! -x "$SCRIPT_DIR/$ARCHIVE_CHECK" ]; then
+  echo "error: ARCHIVE_CHECK script not found or not executable: $SCRIPT_DIR/$ARCHIVE_CHECK" >&2
+  exit 1
+fi
 
 # --- App Store Connect credentials -------------------------------------------------
 # shellcheck source=/dev/null
@@ -82,8 +101,10 @@ elif [ ! -f "$API_KEY_PATH" ]; then
 fi
 
 # --- Project -----------------------------------------------------------------------
-echo "==> Regenerating Xcode project from project.yml"
-(cd "$PROJECT_PATH" && xcodegen generate)
+if $XCODEGEN; then
+  echo "==> Regenerating Xcode project from project.yml"
+  (cd "$PROJECT_PATH" && xcodegen generate)
+fi
 
 if $CHECK; then
   echo "==> Check: unsigned simulator build"
@@ -103,10 +124,28 @@ fi
 [ -z "$asc_problem" ] || { echo "error: $asc_problem" >&2; exit 1; }
 
 get_yml() { awk -v k="$1:" '$1==k {gsub(/"/,"",$2); print $2; exit}' "$PROJECT_YML"; }
-MARKETING_VERSION="$(get_yml MARKETING_VERSION)"
-CURRENT_BUILD="$(get_yml CURRENT_PROJECT_VERSION)"
-[ -n "$MARKETING_VERSION" ] && [ -n "$CURRENT_BUILD" ] || { echo "error: could not read versions from $PROJECT_YML" >&2; exit 1; }
+# Every distinct value of a setting across the pbxproj's targets, one per line.
+get_pbx() { sed -n -E "s/.*[[:space:]]$1 = \"?([^\";]+)\"?;.*/\1/p" "$PBXPROJ" | sort -u; }
+if $XCODEGEN; then
+  VERSION_FILE="$PROJECT_YML"
+  MARKETING_VERSION="$(get_yml MARKETING_VERSION)"
+  CURRENT_BUILD="$(get_yml CURRENT_PROJECT_VERSION)"
+else
+  VERSION_FILE="$PBXPROJ"
+  MARKETING_VERSION="$(get_pbx MARKETING_VERSION)"
+  CURRENT_BUILD="$(get_pbx CURRENT_PROJECT_VERSION)"
+  # The overrides below apply to every target and the rewrite touches every occurrence, so
+  # targets that have drifted apart (e.g. a watch app) must be fixed by hand first.
+  case "$MARKETING_VERSION$CURRENT_BUILD" in
+    *$'\n'*) echo "error: MARKETING_VERSION or CURRENT_PROJECT_VERSION differs between targets in $PBXPROJ" >&2; exit 1 ;;
+  esac
+fi
+[ -n "$MARKETING_VERSION" ] && [ -n "$CURRENT_BUILD" ] || { echo "error: could not read versions from $VERSION_FILE" >&2; exit 1; }
 NEXT_BUILD=$((CURRENT_BUILD + 1))
+if [ -z "${NEXT_MARKETING_VERSION:-}" ] && [ "${VERSION_BUMP:-}" = "patch" ]; then
+  IFS='.' read -r MAJOR MINOR PATCH <<< "$MARKETING_VERSION"
+  NEXT_MARKETING_VERSION="$MAJOR.${MINOR:-0}.$((${PATCH:-0} + 1))"
+fi
 NEXT_MARKETING_VERSION="${NEXT_MARKETING_VERSION:-$MARKETING_VERSION}"
 
 STAGE=build
@@ -119,7 +158,7 @@ AUTH=(-allowProvisioningUpdates
   -authenticationKeyID "$API_KEY_ID"
   -authenticationKeyIssuerID "$API_ISSUER_ID")
 
-# Version/build are passed as overrides and written to project.yml only AFTER a successful
+# Version/build are passed as overrides and written to the version file only AFTER a successful
 # archive + export, so a failed run leaves the working tree untouched.
 echo "==> Archiving $APP_NAME $NEXT_MARKETING_VERSION (build $NEXT_BUILD)..."
 (cd "$PROJECT_PATH" && xcodebuild archive \
@@ -131,6 +170,11 @@ echo "==> Archiving $APP_NAME $NEXT_MARKETING_VERSION (build $NEXT_BUILD)..."
   MARKETING_VERSION="$NEXT_MARKETING_VERSION" \
   CURRENT_PROJECT_VERSION="$NEXT_BUILD")
 
+if [ -n "${ARCHIVE_CHECK:-}" ]; then
+  echo "==> Checking the archive ($ARCHIVE_CHECK)"
+  "$SCRIPT_DIR/$ARCHIVE_CHECK" "$ARCHIVE_PATH"
+fi
+
 # ExportOptions.plist has destination=upload, so this step uploads straight to TestFlight.
 echo "==> Exporting and uploading to App Store Connect..."
 xcodebuild -exportArchive \
@@ -139,10 +183,15 @@ xcodebuild -exportArchive \
   -exportOptionsPlist "$SCRIPT_DIR/ExportOptions.plist" \
   "${AUTH[@]}"
 
-echo "==> Recording shipped version in project.yml"
-sed -i '' -E "s/(MARKETING_VERSION: *\"?)[^\" ]+/\1$NEXT_MARKETING_VERSION/" "$PROJECT_YML"
-sed -i '' -E "s/(CURRENT_PROJECT_VERSION: *\"?)[^\" ]+/\1$NEXT_BUILD/" "$PROJECT_YML"
-(cd "$PROJECT_PATH" && xcodegen generate)
+echo "==> Recording shipped version in $(basename "$VERSION_FILE")"
+if $XCODEGEN; then
+  sed -i '' -E "s/(MARKETING_VERSION: *\"?)[^\" ]+/\1$NEXT_MARKETING_VERSION/" "$PROJECT_YML"
+  sed -i '' -E "s/(CURRENT_PROJECT_VERSION: *\"?)[^\" ]+/\1$NEXT_BUILD/" "$PROJECT_YML"
+  (cd "$PROJECT_PATH" && xcodegen generate)
+else
+  sed -i '' -E "s/([[:space:]]MARKETING_VERSION = \"?)[^\";]+/\1$NEXT_MARKETING_VERSION/" "$PBXPROJ"
+  sed -i '' -E "s/([[:space:]]CURRENT_PROJECT_VERSION = \"?)[^\";]+/\1$NEXT_BUILD/" "$PBXPROJ"
+fi
 
 # Confirm TestFlight can deliver it: Internal group exists with automatic distribution
 # and the build reaches VALID. Skipped for apps whose app.env has no BUNDLE_ID.
@@ -160,5 +209,9 @@ case "$VERIFY_RC" in
   3) echo "Still processing at Apple; it will appear in TestFlight shortly." ;;
   *) echo "Upload succeeded but TestFlight verification failed (exit $VERIFY_RC); see the asc-verify messages above." >&2 ;;
 esac
-echo "Commit the version bump: project.yml and $PROJECT_DIR/$XCODEPROJ/project.pbxproj"
+if $XCODEGEN; then
+  echo "Commit the version bump: $PROJECT_DIR/project.yml and $PROJECT_DIR/$XCODEPROJ/project.pbxproj"
+else
+  echo "Commit the version bump: $PROJECT_DIR/$XCODEPROJ/project.pbxproj"
+fi
 exit "$VERIFY_RC"
