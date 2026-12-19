@@ -50,8 +50,13 @@ Automatic, by `ship.sh` via `asc-verify.mjs`: creates the Internal TestFlight gr
 
 After `ship.sh`, commit `project.yml` and the regenerated pbxproj. It never submits for review.
 
+## Simulator taps and share extensions
+
+See `~/.claude/docs/ios-gotchas.md`: the idb workaround for Xcode 27, and what Pix's share extension needed.
+
 ## Common mistakes
 
+- Creating the App Store Connect record without asking for the listing name first: names get taken ("Pix" was). The home screen name can differ.
 - Adding or deleting Swift files without `xcodegen generate` (deploy/ship run it, Xcode does not).
 - Universal app (`TARGETED_DEVICE_FAMILY "1,2"`) without all four iPad orientations: ASC error 90474.
 - `ITSAppUsesNonExemptEncryption: YES`: upload fails ITMS-90592. Keep `NO`.

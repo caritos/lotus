@@ -43,9 +43,15 @@ for kind in direct linked; do
   check "$kind: no placeholder is left" t_no_placeholders
   t_claude_snapshot() { grep -q 'ios/Caritos.*read-only snapshot' "$R/CLAUDE.md" && grep -q 'fix .*in lotus first' "$R/CLAUDE.md"; }
   check "$kind: CLAUDE.md says ios/Caritos is a read-only snapshot fixed in lotus first" t_claude_snapshot
+  t_claude_idb() { grep -q 'docs/ios-gotchas.md' "$R/CLAUDE.md" && grep -q 'idb taps' "$R/CLAUDE.md" && grep -q 'share extension' "$R/CLAUDE.md"; }
+  check "$kind: CLAUDE.md points to the idb taps and share extension notes" t_claude_idb
   t_gitignore() { grep -qx '\.build/' "$R/ios/.gitignore" && grep -qx '\.swiftpm/' "$R/ios/.gitignore"; }
   check "$kind: ios/.gitignore ignores .build/ and .swiftpm/" t_gitignore
 done
+
+# ---- what the skill itself says
+t_skill_points() { grep -q 'ios-gotchas.md.*idb' "$SKILL_DIR/SKILL.md" && grep -q 'listing name' "$SKILL_DIR/SKILL.md"; }
+check "SKILL.md points to the idb and share extension notes and asks for the listing name" t_skill_points
 
 # ---- copies from the committed HEAD, in a throwaway git copy: this skill as it is now + ios/Caritos as committed
 qgit() { git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@"; }

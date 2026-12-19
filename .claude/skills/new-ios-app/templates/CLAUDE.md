@@ -13,6 +13,8 @@ Native iOS (Swift/SwiftUI). Bundle ID `com.caritos.__SLUG__`.
 - `ios/App/deploy.sh` - run on my phone
 - `ios/App/ship.sh` - ship to TestFlight (`--check` to validate without uploading)
 
+Before driving the simulator (idb taps fail on Xcode 27) or adding a share extension, read `~/.claude/docs/ios-gotchas.md`.
+
 ## Status
 - Done:
 - Not yet verified on device:
