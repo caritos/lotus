@@ -236,10 +236,35 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			serve(w, r, http.StatusOK, a, cacheRevalidate)
 		} else if a, ok := h.static[p]; ok {
 			serve(w, r, http.StatusOK, a, cacheRevalidate)
+		} else if target, ok := h.slashlessPage(p); ok {
+			redirectRelative(w, target, r.URL.RawQuery)
 		} else {
 			h.notFoundPage(w, r)
 		}
 	}
+}
+
+// slashlessPage reports the page route that p names with one trailing slash added
+// ("/terms/" for "/terms"). The home page has no such form.
+func (h *handler) slashlessPage(p string) (string, bool) {
+	target, found := strings.CutSuffix(p, "/")
+	if !found || target == "" || target == "/" {
+		return "", false
+	}
+	_, ok := h.pages[target]
+	return target, ok
+}
+
+// redirectRelative is a 301 whose Location is a path, never an absolute URL: behind the
+// TLS-terminating proxy the request scheme is plain http, and a relative redirect lets the
+// browser keep the scheme and host it actually used.
+func redirectRelative(w http.ResponseWriter, path, rawQuery string) {
+	if rawQuery != "" {
+		path += "?" + rawQuery
+	}
+	w.Header().Set("Location", path)
+	w.Header().Set("Content-Length", "0")
+	w.WriteHeader(http.StatusMovedPermanently)
 }
 
 func (h *handler) serveApp(w http.ResponseWriter, r *http.Request, rel string) {
