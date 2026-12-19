@@ -202,6 +202,11 @@ pins `packageManager`. Commit `pnpm-lock.yaml`. `typescript` is pinned to 5.9.x 
 
 ### Done (2026-10-27)
 
+- Issues #1, #6 and part of #7 (2026-12-19): `web/docs/deploy.md` step 6 says how to get past the pre-deploy
+  backup on a release without `backup --label` (checked against a real old binary, not on a real server);
+  `rename.test.sh` runs the layout guard's self-tests under one new name instead of four (1547 s to 439 s under load,
+  82 checks either way; `RENAME_TEST_FULL=1` runs them all); a public page with a trailing slash is a relative 301.
+  #7 still open: the static-only mode decision and the wrapper notes.
 - Caritos package (2026-10-29): `ios/Caritos/` is a shared Swift package (swift-tools 5.9, iOS 17 and macOS 14) with six
   products: `CaritosDatabase` (SQLite wrapper, `Migrator`, `DatabaseLocation`), `CaritosLogging` (`FileLogger`),
   `CaritosNetworking` (`HTTPTransport`, `APIError`), `CaritosSecurity` (Keychain secret store, in-memory fake),
