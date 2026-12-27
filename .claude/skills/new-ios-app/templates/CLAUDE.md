@@ -16,6 +16,7 @@ Native iOS (Swift/SwiftUI). Bundle ID `com.caritos.__SLUG__`.
 Before driving the simulator (idb taps fail on Xcode 27) or adding a share extension, read `~/.claude/docs/ios-gotchas.md`.
 
 ## Status
-- Done:
 - Not yet verified on device:
 - Deferred:
+
+Done and deploy history goes at the end of `docs/claude-md-log-archive.md`, not here.
